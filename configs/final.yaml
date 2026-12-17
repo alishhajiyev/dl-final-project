@@ -1,0 +1,6 @@
+# Configuration that `python -m src.eval.reproduce` evaluates on the test split. It was frozen before the test run.
+universe: ind30
+headline: dpg_tf            # chosen on validation; its seed ensemble is the product model
+groups: [ppo_mlp, ppo_gru, ppo_tf, dpg_mlp, dpg_gru, dpg_tf, dpg_tf_nocross, dpg_tf_nocost, dpg_tf_lam0]
+transfer_universes: [ind49, ind10]   # same weights, other universes, no retraining
+data_sha256: {'10_Industry_Portfolios_daily_CSV.zip': '2726b844b8097e5622b53c6701987509f729e4ce6d74230bb0c4f62e74c00231', '30_Industry_Portfolios_daily_CSV.zip': '9db76a58419f6809f2ff9be236bc42e7f1ea45f18111a1baaf9a5af902658a24', '49_Industry_Portfolios_daily_CSV.zip': '40f34cf571d1f6ae4aed9474ef4445adfdd06a34f6bd826b5830853d50d68353', 'F-F_Research_Data_Factors_daily_CSV.zip': '22ddbe90cb8a14084074524f6c5c2b7d64f79ae31c7575143cefc0e68e0199fa'}
