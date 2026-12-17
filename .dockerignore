@@ -1,0 +1,10 @@
+.git
+data/raw
+logs
+report
+presentation
+docs/*
+!docs/demo_returns.csv
+tests
+**/__pycache__
+checkpoints/**/last.pt

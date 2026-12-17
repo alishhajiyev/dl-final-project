@@ -1,0 +1,17 @@
+{
+  "model_loaded": true,
+  "ensemble_size": 5,
+  "parameters_per_model": 170115,
+  "checkpoint_mb_total": 9.86,
+  "startup_seconds": 0.19,
+  "recommend_latency_ms": {
+    "p50": 18.7,
+    "p95": 19.9,
+    "mean": 18.8
+  },
+  "backtest_10y_seconds": 7.8,
+  "process_rss_mb": 309.0,
+  "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "threads": 16,
+  "torch": "2.7.1+cpu"
+}
