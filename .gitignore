@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+data/raw/
+data/processed/
+checkpoints/**/last.pt
+checkpoints/smoke_*/
+runs/smoke_*/
+logs/
+*.out
+.hf_cache/
+.ipynb_checkpoints/
+# LaTeX build files
+*.aux
+*.log
+*.bbl
+*.blg
+*.nav
+*.snm
+*.toc
+*.synctex.gz
