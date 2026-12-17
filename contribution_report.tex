@@ -1,0 +1,79 @@
+% Contribution report of Team 10 (brief, section 7). Build: pdflatex contribution_report
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\setlength{\parindent}{0pt}
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Contribution Report}\\[0.3em]
+Team 10 \,\textperiodcentered\, SectorPilot \,\textperiodcentered\, DLE-AI-202 Deep Learning, Cohort II 2026, Track 3\\[0.3em]
+Repository: \texttt{https://github.com/alishhajiyev/dl-final-project}, tag \texttt{v1.0-final} \,\textperiodcentered\, Date: 18.12.2026
+\end{center}
+
+\section*{Summary table}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright}p{2.1cm} >{\raggedright}p{2.1cm} >{\raggedright}p{3.2cm} >{\raggedright}p{2.6cm} >{\raggedright}p{2.6cm} >{\raggedright}p{1.1cm} >{\raggedright\arraybackslash}p{1.6cm}}
+\toprule
+Member name & Module owned & Code & Report sections & Experiments & Slides & Other \\
+\midrule
+Hajiyev, Alish & M1 Data, environment, baselines & \texttt{src/data/}, \texttt{src/env/}, \texttt{src/baselines/} & Method A (decision process), Setup (data, baselines), Results E & baselines on validation and test; transfer to 10 and 49 industries & 3--4 & data licence and citation \\
+\addlinespace
+Huseynova, Tahmina & M2 Agents and training & \texttt{src/models/}, \texttt{src/algos/}, \texttt{src/train.py}, \texttt{configs/}, \texttt{slurm/} & Method B, C; Setup (training) & 2 algorithms $\times$ 3 encoders $\times$ 5 seeds on the GPU & 5--7 & GPU queue, repository \\
+\addlinespace
+Samedzade, Elshan & M3 Experiments and evaluation & \texttt{src/eval/}, \texttt{final.yaml}, \texttt{test\_core.py} & Setup (protocol, metrics), Results A--D & ablations, cost sweep, sub-periods, final test run & 8--12 & tracked runs, reproduction \\
+\addlinespace
+Ismayilzade, Nihat & M4 Product, deployment, paper assembly & \texttt{src/app/}, \texttt{Dockerfile}, \texttt{test\_app.py}, CI & Abstract, Introduction, Related Work, Method D, Deployment note, Discussion, Conclusion & latency and memory benchmark, container build & 1--2, 13--15 & live demo, this report \\
+\bottomrule
+\end{tabular}
+
+\vspace{1em}
+\normalsize
+
+\section*{Individual statements}
+Each statement is written from the point of view of the member and is agreed to by all four members.
+
+\subsection*{Hajiyev, Alish (M1)}
+I was responsible for the data and the market environment. I prepared the download and parsing of the Kenneth R. French
+industry files, the fixed chronological split and the features, and I checked that every feature uses past days only. I also
+worked on the portfolio environment with trading costs and on the seven classical baselines. For the paper, I wrote the
+description of the decision process, the data and the baselines, and the analysis of what the agent holds. In addition, I
+ran the transfer study on the 10- and 49-industry universes.
+
+\subsection*{Huseynova, Tahmina (M2)}
+I was responsible for the agents and their training. I worked on the policy network with its three encoders, on the two
+training algorithms (PPO and the direct policy gradient) and on the training loop with checkpoints and resume. I managed the
+team's GPU queue and trained the six main configurations with five seeds each on the 20 GB slice. One problem was memory:
+the direct policy gradient with 128 parallel episodes did not fit the slice, so I reduced the number to 64. For the paper, I
+wrote the sections on the network, the two gradient estimators and the training setup. I also set up the repository.
+
+\subsection*{Samedzade, Elshan (M3)}
+I was responsible for the experiments and the evaluation. I worked on the backtester, the metrics, the block bootstrap and
+the comparison tables and figures. I trained the three ablations, built the validation comparison and applied the selection
+rule that fixed the headline configuration. After that, I ran the single evaluation on the test split, including the
+sub-period analysis and the cost sweep. For the paper, I wrote the evaluation protocol and the results sections on the main
+comparison, the two algorithms, the ablations and the robustness checks.
+
+\subsection*{Ismayilzade, Nihat (M4)}
+I was responsible for the product and its deployment. I worked on the service logic, the FastAPI endpoints and the Gradio
+interface, and I built and tested the Docker container. I measured latency, model size and memory on a laptop CPU for the
+deployment note, and I checked that the headline numbers can be reproduced with one command. For the paper, I wrote the
+abstract, the introduction, the related work, the discussion and the conclusion, and I assembled the paper and the slides.
+
+\section*{AI assistance}
+Consistent with the paper's Tools and Acknowledgements section: an AI coding assistant (Claude Code, Anthropic) was used to draft
+parts of the code base and to edit the text of the paper. The members are responsible for the design of the study, for the
+experiments and for every reported number.
+
+\section*{Agreement}
+We confirm that the table and statements above are accurate and agreed by all members.\\[1em]
+\begin{tabular}{p{7cm} p{7cm}}
+Hajiyev, Alish \hrulefill & Huseynova, Tahmina \hrulefill \\[1.5em]
+Ismayilzade, Nihat \hrulefill & Samedzade, Elshan \hrulefill \\
+\end{tabular}
+
+\end{document}
