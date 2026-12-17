@@ -1,0 +1,44 @@
+name: ppo_mlp
+universe: ind30
+algo: ppo
+seed: 2
+model:
+  encoder: mlp
+  d_model: 64
+  n_layers: 2
+  n_heads: 4
+  dropout: 0.0
+  cross_asset: false
+  lookback: 60
+  patch: 5
+env:
+  step_days: 5
+  horizon: 52
+  cost_bps: 10.0
+  eval_cost_bps: 10.0
+  risk_lambda: 5.0
+  reward_scale: 100.0
+ppo:
+  n_envs: 512
+  epochs: 4
+  minibatch: 2048
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip: 0.2
+  ent_coef: 0.0
+  vf_coef: 0.5
+  lr: 0.0003
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  init_log_std: -2.0
+  market_baseline: true
+dpg:
+  n_envs: 128
+  lr: 0.001
+  weight_decay: 0.0001
+  max_grad_norm: 1.0
+train:
+  iters: 1500
+  eval_every: 25
+  patience: 20
+  window: null

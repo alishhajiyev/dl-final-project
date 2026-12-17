@@ -1,0 +1,25 @@
+{
+  "run": "dpg_tf_nocross_s0",
+  "algo": "dpg",
+  "encoder": "transformer",
+  "params": 120131,
+  "iters": 365,
+  "best_iter": 215,
+  "train_seconds": 353.6,
+  "device": "cuda",
+  "val": {
+    "ann_return": 0.061217644377492775,
+    "ann_vol": 0.227306715077441,
+    "sharpe": 0.25480462461032927,
+    "sortino": 0.37231054160610727,
+    "max_drawdown": -0.4384442325814599,
+    "calmar": 0.1396246998550251,
+    "cvar5_daily": -0.03329756881758239,
+    "final_wealth": 1.8093918447846886,
+    "turnover_annual": 31.77009721065046,
+    "cost_drag_annual": 0.03177009721065046,
+    "avg_cash": 0.055250270314478586,
+    "avg_max_weight": 0.8523341799173817
+  },
+  "peak_gpu_mem_gb": 11.33
+}
