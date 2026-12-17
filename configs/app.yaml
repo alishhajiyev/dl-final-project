@@ -1,0 +1,7 @@
+# Demo / API configuration. `group` = run name without the seed; every checkpoints/<group>_s*/best.pt
+# is loaded and their weights are averaged (seed ensemble). The group was chosen on the validation split.
+universe: ind30
+group: dpg_tf
+cost_bps: 10.0
+step_days: 5
+
