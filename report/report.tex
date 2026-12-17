@@ -1,0 +1,441 @@
+% SectorPilot: IEEE conference paper of Team 10 (DLE-AI-202 final project).
+% Build: pdflatex report, bibtex report, pdflatex report, pdflatex report.
+% All numbers come from runs/final/, runs/compare_val/, runs/*/final_metrics.json and runs/deploy_note.json.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{SectorPilot: Deep Reinforcement Learning for Cost-Aware Sector Allocation}
+
+\author{
+\IEEEauthorblockN{Hajiyev, Alish}
+\IEEEauthorblockA{AI Academy, National AI Center \\ Baku, Azerbaijan}
+\and
+\IEEEauthorblockN{Huseynova, Tahmina}
+\IEEEauthorblockA{AI Academy, National AI Center \\ Baku, Azerbaijan}
+\and
+\IEEEauthorblockN{Ismayilzade, Nihat}
+\IEEEauthorblockA{AI Academy, National AI Center \\ Baku, Azerbaijan}
+\and
+\IEEEauthorblockN{Samedzade, Elshan}
+\IEEEauthorblockA{AI Academy, National AI Center \\ Baku, Azerbaijan}
+}
+\maketitle
+
+\begin{abstract}
+A portfolio analyst who rebalances a sector portfolio every week needs target weights, the trades
+that reach them, and their cost. SectorPilot is a product that learns this decision with deep
+reinforcement learning. A policy network with one encoder shared by all assets is trained in a
+differentiable market simulator that charges trading costs and penalises risk. We compare two
+gradient estimators, proximal policy optimisation (PPO) and a direct policy gradient through the
+simulator, and three encoders (MLP, GRU, Transformer), with five seeds each, on daily returns of 30
+US industry portfolios from 1963 to 2026. The configuration is selected on the validation decade
+2000--2009 and evaluated once on 2010--2026. The selected agent reaches a validation Sharpe ratio of
+1.02, but only 0.40 on the test period, against 0.65 for the equal-weight portfolio (difference
+$-0.26$, 95\% confidence interval $-0.74$ to $+0.20$). No agent is significantly better than equal
+weight after costs, and the ablations show that the validation gains do not carry over. The product
+itself runs on a laptop CPU: one recommendation takes 19 ms and the service uses 309 MB of memory.
+Code, tracked runs and checkpoints: \url{https://github.com/alishhajiyev/dl-final-project/tree/v1.0-final}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+reinforcement learning, portfolio allocation, proximal policy optimisation, differentiable simulation, Transformer, transaction costs
+\end{IEEEkeywords}
+
+\section{Introduction}
+Small asset managers, pension funds and treasury desks hold diversified equity portfolios and
+rebalance them on a schedule. At each rebalance, the important decision is how much to hold in each
+sector and in cash, and how much to trade when every trade has a cost. The classical tools for this
+decision have known weaknesses. Simple rules, such as equal weight, ignore the dynamics of returns.
+Optimised rules, such as the mean--variance portfolio, use noisy estimates of expected returns, and
+therefore they are unstable; DeMiguel et al.\ \cite{demiguel2009} showed that none of 14 optimised
+rules beats equal weight consistently out of sample.
+
+Deep reinforcement learning (RL) promises to learn the allocation rule directly from data, with
+costs and risk inside the objective. However, the published evidence is weak in three ways. First,
+most studies use a few years of data and a single random seed. Second, they rarely report confidence
+intervals, although Sharpe ratios are very noisy. Third, they seldom compare the agent with strong
+classical rules under the same costs.
+
+This paper presents SectorPilot, an advisor that recommends a weekly allocation across US industry
+sectors and cash, and an evaluation that addresses the three weaknesses above. Our contributions are
+as follows.
+\begin{itemize}
+\item \textbf{A working product.} A service with a programming interface and a web interface gives
+the recommendation, the trades, the cost and a backtest. It also accepts a file with the returns of
+any other assets, and it is packaged as a container that runs on a CPU.
+\item \textbf{A controlled comparison.} With one environment, one network and one reward, we vary
+only the gradient estimator (PPO or a direct policy gradient through the simulator) and the sequence
+encoder (MLP, GRU or Transformer). Three ablations isolate the cross-asset attention, the trading
+cost in training, and the risk penalty.
+\item \textbf{An honest evaluation.} We train on 36 years, select on 10 years and test once on 16
+years, with five seeds, seven classical baselines and bootstrap confidence intervals.
+\end{itemize}
+The main result is negative. The selected agent looks excellent on the validation decade, but on
+the test period it earns a lower Sharpe ratio than equal weight, and the difference is not
+statistically significant. We report this result in full, because it shows how easily a backtest
+of an RL agent can mislead.
+
+\section{Related Work}
+\textbf{Direct reinforcement.} Moody and Saffell \cite{moody2001} optimised a trading rule by
+gradient ascent on a risk-adjusted return, without a value function. Jiang et al.\ \cite{jiang2017}
+extended this idea to deep networks for portfolios and added a memory of the previous weights, which
+makes the agent aware of trading costs. Zhang et al.\ \cite{zhang2020} trained networks that
+output portfolio weights by maximising the Sharpe ratio directly. These studies, however, rely on
+short samples of cryptocurrencies or exchange-traded funds, and they give little statistical
+evidence.
+
+\textbf{Model-free deep RL.} PPO \cite{schulman2017} is the most common policy-gradient method in
+trading libraries such as FinRL \cite{liu2020}. These methods treat the market as a black box.
+For an investor who does not move prices, in contrast, the reward is a known and differentiable
+function of the action. Whether the higher variance of a model-free estimator reduces performance
+on the same network and reward has rarely been tested directly, and this is the comparison that we
+make.
+
+\textbf{Classical allocation.} Equal weight is a strong benchmark \cite{demiguel2009}. Scaling the
+exposure by recent volatility raises risk-adjusted returns \cite{moreira2017}, and industry
+portfolios show momentum \cite{moskowitz1999}. These rules define the level that a learned policy
+has to exceed, and they are our baselines.
+
+\textbf{Sequence encoders.} Transformers that read a series in patches \cite{nie2023} are now a
+standard encoder for long numerical series. Their value for allocation, rather than for
+forecasting, is unclear, so we compare a patch Transformer with a GRU and an MLP.
+
+\textbf{Statistics of backtests.} A Sharpe ratio estimated on one decade has a wide sampling error
+\cite{ledoit2008}, and choosing the best of many trials inflates it \cite{bailey2014}. Both effects
+are central to our results.
+
+\section{Method}
+\subsection{Allocation as a Markov decision process}
+Time is indexed by trading days. Let $r_{d}\in\mathbb{R}^{N}$ be the simple returns of $N$ risky
+assets on day $d$, and let $r^{f}_{d}$ be the return of cash. Every $k=5$ trading days, the agent
+chooses target weights $w_t\in\Delta^{N}$ on the simplex over the $N$ assets and cash. The portfolio
+is long-only and uses no leverage. A decision taken before day $t$ observes the days up to $t-1$
+only.
+
+\textbf{State.} The state has four parts: (i) for each asset, the last $L=60$ daily values of its
+return, its return relative to the cross-sectional mean, and the equal-weight market return; (ii)
+for each asset, cross-sectional $z$-scores of 1-, 3- and 12-month momentum and of 12--1 momentum,
+and the log ratio of its 1- and 3-month volatility to the cross-sectional mean; (iii) seven market
+features (1- and 3-month market volatility, 1-, 3- and 12-month market return, cross-sectional
+dispersion, and the risk-free rate); and (iv) the current portfolio weights $\tilde w_{t}$ after
+price drift.
+
+\textbf{Transition and cost.} Rebalancing from $\tilde w_t$ to $w_t$ costs a fraction
+$c\,\lVert w_t^{1:N}-\tilde w_t^{1:N}\rVert_1$ of wealth with $c=10$ basis points, while moving
+cash is free. With $G_t$ the gross growth of each asset over days $t,\dots,t+k-1$, wealth is
+multiplied by $(1-c\,\lVert\cdot\rVert_1)\,w_t^{\top}G_t$, and the weights drift to
+$\tilde w_{t+k}\propto w_t\odot G_t$. Prices do not depend on the agent.
+
+\textbf{Reward.} Let $x_t$ be the log return of the step in excess of cash, net of costs. The
+reward is a mean--variance utility per step,
+\begin{equation}
+R_t = 100\left(x_t-\tfrac{\lambda}{2}x_t^{2}\right),\qquad \lambda=5.
+\label{eq:reward}
+\end{equation}
+Training episodes last 52 decisions (about one year). Each episode starts on a random day of the
+training period and from a random portfolio.
+
+\subsection{Policy network}
+The policy (Fig.~\ref{fig:arch}) is independent of the number and the order of assets. A sequence
+encoder, whose weights are shared across assets, maps the $60\times3$ window of each asset to a
+vector $h_i\in\mathbb{R}^{64}$. We compare three encoders: an MLP on the flattened window; a GRU
+over twelve 5-day patches; and a pre-norm Transformer over the same patches with learned positions
+and mean pooling \cite{nie2023}. The vector $h_i$ is concatenated with the static features of the
+asset, the market features and its current weight, and a two-layer MLP turns the result into an
+asset token. A cash token is computed from the market features and the cash weight. One
+self-attention layer without positional encoding then lets the $N+1$ tokens interact. Finally, a
+shared linear head gives one score per token, and the weights are the softmax of the scores. The
+head is initialised to zero, so training starts from the uniform portfolio. A value head on the
+mean token serves PPO. Table~\ref{tab:algo} lists the parameter counts.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{architecture.png}
+\caption{Policy network. The encoder and the fusion network are shared by all assets.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Two gradient estimators}
+\textbf{PPO.} A diagonal Gaussian with a learned scalar standard deviation perturbs the scores,
+$z\sim\mathcal{N}(\mu_\theta(s),\sigma^2 I)$, $w=\mathrm{softmax}(z)$, and log-probabilities are
+taken in score space. We use the clipped surrogate objective with generalised advantage estimation
+\cite{schulman2017}. The reward of the cost-free equal-weight portfolio over the same days does
+not depend on the action. We therefore subtract it from the reward before computing advantages.
+This control variate leaves the policy gradient unbiased and removes the market move that is common
+to all actions.
+
+\textbf{Direct policy gradient (DPG).} Because prices are exogenous, the episode return is a
+differentiable function of the policy parameters. We unroll the deterministic policy
+$w=\mathrm{softmax}(\mu_\theta(s))$ for 52 steps and ascend the mean of \eqref{eq:reward} by
+back-propagation through time. The gradient includes the effect of earlier weights on later costs
+\cite{moody2001,jiang2017}. The network, the environment and the reward are identical to PPO.
+
+\subsection{Product layer}
+The served model averages the weights proposed by the five seeds of the configuration selected on
+validation. A FastAPI service exposes three functions: a recommendation for a date and current
+holdings (target weights, trades, turnover and estimated cost); a backtest against the baselines;
+and a recommendation for the user's own assets from a CSV file of daily returns. The third function
+needs no retraining, because the encoder is shared across assets. A Gradio interface on the same
+port offers the same three functions and states the test result of the model.
+
+\section{Experimental Setup}
+\textbf{Data.} We use the daily value-weighted returns of the 30 US industry portfolios and the
+daily risk-free rate from the Kenneth R. French Data Library \cite{frenchlib}, from 1 July 1963 to
+30 September 2026 (15{,}918 trading days). The library is free, has a clear licence and covers many
+market regimes. The 10- and 49-industry files are used for transfer only.
+
+\textbf{Split.} The split is chronological and was fixed before training: train 1963--1999
+(9{,}192 days), validation 2000--2009 (2{,}515 days) and test 2010--2026 (4{,}211 days).
+Checkpoints, hyper-parameters and the headline configuration were chosen on validation. The test
+split was evaluated once.
+
+\textbf{Baselines.} We use seven baselines: equal weight (1/N) \cite{demiguel2009}; buy and hold;
+inverse volatility (63 days); 12--1 momentum, top third \cite{moskowitz1999}; long-only minimum
+variance and mean--variance with risk aversion 5, both with a 252-day covariance shrunk towards
+its diagonal and re-estimated every 20 days; and volatility-managed 1/N \cite{moreira2017}, whose
+target is the median volatility of the training period. All of them rebalance weekly in the same
+backtester with the same costs.
+
+\textbf{Metrics.} We report annualised return and volatility, the Sharpe ratio on daily excess
+returns, maximum drawdown, annual turnover and the average cash share, all net of 10 basis points.
+Each agent is trained with five seeds; we report the mean and standard deviation over seeds, and
+the seed ensemble. Confidence intervals come from a circular block bootstrap (21-day blocks,
+2{,}000 resamples), both for the Sharpe ratio and for its paired difference to 1/N
+\cite{ledoit2008}.
+
+\textbf{Training.} All networks use a width of 64, two encoder layers and four attention heads.
+DPG uses AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$), 64 parallel episodes, dropout
+0.1 and at most 400 iterations; validation runs every 5 iterations, and training stops after 30
+evaluations without improvement. PPO uses Adam (learning rate $3\times10^{-4}$), 512 parallel
+episodes, 4 epochs with minibatches of 2{,}048, $\gamma=0.99$, $\lambda_{\mathrm{GAE}}=0.95$, a clip
+range of 0.2 and at most 1{,}500 iterations; validation runs every 25 iterations with a patience of
+20 evaluations. The checkpoint with the best validation Sharpe ratio is kept. The 45 runs were
+trained on one 20 GB slice of an NVIDIA A100; together they took 18 GPU-hours, and the peak memory
+was 11.8 GB. The headline configuration was chosen by a rule fixed in advance: the highest
+validation Sharpe ratio averaged over seeds.
+
+\section{Results}
+\subsection{Main comparison}
+Table~\ref{tab:main} and Fig.~\ref{fig:sharpe} give the test results. The selected configuration,
+DPG with the Transformer encoder, reaches a Sharpe ratio of 0.40, whereas equal weight reaches
+0.65. The difference is $-0.26$, and its confidence interval ($-0.74$ to $+0.20$) includes zero.
+No agent has an interval that lies above zero, so no agent is significantly better than equal
+weight. One agent, DPG with the MLP encoder, is significantly worse. The best strategy on the test
+period is the simple momentum rule (0.78), although its advantage is not significant either.
+Fig.~\ref{fig:equity} shows that the selected agent loses most of its ground in the long expansion
+before 2020.
+
+\begin{table*}[t]
+\centering
+\caption{Test split, 2010--2026 (4{,}211 trading days), net of 10 bps costs. Agents are seed ensembles. Brackets: 95\% bootstrap intervals.}
+\label{tab:main}
+\begin{tabular}{lrrlrrrr}
+\toprule
+Strategy & Return \% & Vol.\ \% & Sharpe [95\% CI] & $\Delta$Sharpe vs 1/N [95\% CI] & Max DD \% & Turnover/yr & Cash \% \\
+\midrule
+Equal weight (1/N) & 12.3 & 18.0 & 0.65 [0.17, 1.13] & reference & $-38.3$ & 0.8 & 0.0 \\
+Buy and hold & 12.5 & 17.9 & 0.67 [0.19, 1.13] & $+0.01$ [$-0.06$, $+0.09$] & $-37.0$ & 0.0 & 0.0 \\
+Inverse volatility & 12.0 & 16.8 & 0.67 [0.18, 1.15] & $+0.02$ [$-0.03$, $+0.07$] & $-37.0$ & 1.5 & 0.0 \\
+Momentum 12--1 & 15.7 & 19.2 & 0.78 [0.32, 1.23] & $+0.12$ [$-0.04$, $+0.29$] & $-35.6$ & 5.2 & 0.0 \\
+Minimum variance & 10.1 & 13.4 & 0.67 [0.19, 1.18] & $+0.02$ [$-0.22$, $+0.28$] & $-33.5$ & 2.4 & 0.0 \\
+Mean--variance & 12.4 & 24.1 & 0.54 [0.11, 0.99] & $-0.11$ [$-0.49$, $+0.24$] & $-42.6$ & 8.7 & 2.3 \\
+Vol-managed 1/N & 6.7 & 11.1 & 0.51 [0.03, 0.97] & $-0.14$ [$-0.34$, $+0.05$] & $-20.3$ & 3.1 & 24.2 \\
+\midrule
+PPO + MLP & 12.0 & 17.4 & 0.65 [0.17, 1.13] & $+0.00$ [$-0.01$, $+0.01$] & $-37.0$ & 1.2 & 3.2 \\
+PPO + GRU & 12.6 & 17.4 & 0.68 [0.21, 1.15] & $+0.03$ [$-0.01$, $+0.08$] & $-34.4$ & 3.0 & 3.6 \\
+PPO + Transformer & 12.0 & 17.2 & 0.66 [0.18, 1.13] & $+0.01$ [$-0.07$, $+0.07$] & $-34.6$ & 4.3 & 4.0 \\
+DPG + MLP & 6.2 & 19.4 & 0.33 [$-0.12$, 0.76] & $-0.32$ [$-0.63$, $-0.03$] & $-35.3$ & 27.7 & 7.3 \\
+DPG + GRU & 8.0 & 14.0 & 0.51 [0.05, 0.97] & $-0.14$ [$-0.39$, $+0.08$] & $-24.7$ & 25.1 & 14.5 \\
+\textbf{DPG + Transformer (selected)} & 7.7 & 20.3 & 0.40 [$-0.10$, 0.84] & $-0.26$ [$-0.74$, $+0.20$] & $-37.0$ & 13.8 & 36.5 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{sharpe_test.png}
+\caption{Sharpe ratio on the test split, net of costs, with 95\% block-bootstrap intervals.}
+\label{fig:sharpe}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{equity_test.png}
+\caption{Wealth (log scale) and drawdown on the test split, net of costs.}
+\label{fig:equity}
+\end{figure}
+
+\subsection{PPO versus direct policy gradient, and encoders}
+Table~\ref{tab:algo} compares the two estimators on the three encoders. On validation, DPG moves
+far from equal weight, and its Sharpe ratio rises with the capacity of the encoder, from 0.30 (MLP)
+to 0.74 (Transformer). PPO, in contrast, stays close to equal weight: its validation Sharpe ratio
+is between 0.23 and 0.31, while that of 1/N is 0.23. Fig.~\ref{fig:curves} shows the same pattern
+during training. The selected DPG configuration reaches its best checkpoint within 80 iterations and four minutes,
+whereas PPO with the same encoder needs about a thousand iterations and more than two hours.
+
+On the test period, the order is reversed. The PPO agents keep the Sharpe ratio of equal weight
+(0.65 to 0.67) with almost no variation between seeds. The DPG agents fall below it, and their
+seeds disagree strongly: for the selected configuration, the five seeds range from 0.16 to 0.85.
+The exact gradient is therefore much more sample-efficient, but in this setting it fits patterns
+of the training and validation decades that do not persist. PPO learns only a small tilt around
+equal weight, with a turnover of 1 to 4 per year, and this tilt turns out to be harmless.
+
+\begin{table}[t]
+\centering
+\caption{Sharpe ratio, mean $\pm$ standard deviation over five seeds, and training cost per seed.}
+\label{tab:algo}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrr}
+\toprule
+Algo. & Encoder & Params & Validation & Test & GPU time \\
+\midrule
+DPG & MLP & 49{,}667 & $0.30\pm0.08$ & $0.31\pm0.34$ & 41 s \\
+DPG & GRU & 119{,}171 & $0.38\pm0.13$ & $0.54\pm0.18$ & 76 s \\
+DPG & Transformer & 170{,}115 & $0.74\pm0.17$ & $0.38\pm0.25$ & 219 s \\
+PPO & MLP & 49{,}667 & $0.23\pm0.00$ & $0.65\pm0.00$ & 189 s \\
+PPO & GRU & 119{,}171 & $0.27\pm0.07$ & $0.67\pm0.02$ & 2{,}650 s \\
+PPO & Transformer & 170{,}115 & $0.31\pm0.07$ & $0.65\pm0.03$ & 9{,}122 s \\
+\midrule
+\multicolumn{3}{l}{Equal weight (1/N)} & 0.23 & 0.65 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{training_curves.png}
+\caption{Validation Sharpe ratio during training, one line per seed.}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Ablations}
+Table~\ref{tab:abl} changes one element of the selected model at a time. On validation, every
+element seems useful: removing the cross-asset attention lowers the Sharpe ratio from 1.02 to 0.30,
+training without costs lowers it to 0.31, and removing the risk penalty lowers it to 0.65. On the
+test period, however, the full model is no better than its ablated versions. This contrast
+suggests that the validation gains mostly reflect selection on a single decade \cite{bailey2014}.
+
+The ablations still change the behaviour of the agent in the expected direction. An agent trained
+without costs trades 2.5 times more (34.7 against 13.8 per year); its test Sharpe ratio is 0.66
+before costs and 0.44 after them. An agent trained without the risk penalty holds only 5\% in cash
+instead of 37\%, and its maximum drawdown deepens from $-37\%$ to $-49\%$.
+
+\begin{table}[t]
+\centering
+\caption{Ablations of DPG + Transformer (seed ensembles). Turnover, cash and drawdown are measured on the test split.}
+\label{tab:abl}
+\begin{tabular}{lrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Sharpe} & Turn- & Cash & Max \\
+Variant & Val. & Test & over/yr & \% & DD \% \\
+\midrule
+Full model & 1.02 & 0.40 & 13.8 & 36.5 & $-37.0$ \\
+No cross-asset attention & 0.30 & 0.49 & 24.5 & 8.8 & $-23.9$ \\
+Trained without costs & 0.31 & 0.44 & 34.7 & 15.2 & $-24.7$ \\
+No risk penalty & 0.65 & 0.39 & 19.4 & 4.6 & $-48.8$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Robustness}
+\textbf{Sub-periods.} The Sharpe ratio of the selected agent is 0.08 in the expansion of
+2010--2019, 2.49 in the pandemic year 2020, 0.25 in 2021, $-0.69$ in the bear market of 2022 and
+0.50 in 2023--2026. For equal weight, the corresponding values are 0.73, 0.66, 1.75, $-0.42$ and
+0.73. The agent is thus strong in one crisis year and weak in calm, rising markets.
+
+\textbf{Trading costs.} Without retraining, the Sharpe ratio of the selected agent falls from 0.46
+at zero cost to 0.12 at 50 basis points, while equal weight moves only from 0.66 to 0.63. Even at
+zero cost the agent stays below equal weight, so trading costs alone do not explain the result.
+
+\textbf{Transfer.} The same weights were applied without retraining to the 10- and 49-industry
+universes. The selected agent reaches a Sharpe ratio of 0.39 and 0.40, against 0.73 and 0.67 for
+equal weight. The best PPO agent reaches 0.78 and 0.69. The network therefore transfers to a
+different number of assets, and the ranking of the methods stays the same.
+
+\subsection{What the agent holds}
+Fig.~\ref{fig:weights} shows the allocation of the selected agent. On average it holds 36.5\% in
+cash, and its largest position is 46\% of the portfolio, so the agent switches between cash and one
+or two sectors. This behaviour explains both periods. In 2000--2009, with two deep bear markets,
+high cash and concentrated positions limited the drawdown to $-34\%$, compared with $-57\%$ for
+equal weight. After 2010, the same behaviour gave up the return of a broad and long bull market.
+The best PPO agent holds about 4\% in cash, and its largest position averages 5\%, which is close
+to the 3.3\% of equal weight.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{weights_dpg_tf_ensemble_test.png}
+\caption{Portfolio weights of the selected agent on the test split. Black is cash.}
+\label{fig:weights}
+\end{figure}
+
+\subsection{Deployment note}
+Table~\ref{tab:deploy} gives the cost of serving the product on a laptop CPU without a GPU. The
+container is built from the \texttt{python:3.12-slim} image with the CPU build of PyTorch. The
+public data are stored in the image, so the demo also runs without an internet connection.
+
+\begin{table}[t]
+\centering
+\caption{Deployment note (Intel laptop CPU, 16 threads, PyTorch 2.7.1 CPU build).}
+\label{tab:deploy}
+\begin{tabular}{lr}
+\toprule
+Quantity & Value \\
+\midrule
+Models in the served ensemble & 5 \\
+Parameters per model & 170{,}115 \\
+Checkpoint files, total & 9.9 MB \\
+Start-up time of the service & 0.19 s \\
+Latency of one recommendation, median & 18.7 ms \\
+Latency of one recommendation, 95th percentile & 19.9 ms \\
+Ten-year backtest of the agent & 7.8 s \\
+Memory of the process & 309 MB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Limitations}
+\textbf{Why validation and test disagree.} Three reasons are likely. First, markets are not
+stationary: the validation decade contained two crashes and rewarded defensive, concentrated
+portfolios, whereas the test period rewarded broad exposure. Second, we selected one configuration
+among six, and one checkpoint among many, on the same decade, which inflates the validation
+score. Third, the confidence intervals are wide: even 16 years of daily data cannot separate
+Sharpe ratios that differ by 0.3.
+
+\textbf{Practical implications.} A user should not replace equal weight with the selected agent.
+The product states this result in its interface. The comparison is still useful for practice: a
+model-free method with a market control variate produced a stable, low-turnover policy, while the
+exact gradient produced an aggressive policy that needs stronger regularisation before it can be
+trusted.
+
+\textbf{Limitations.} Industry portfolios are indices and cannot be traded directly; sector funds
+are the practical counterpart. The cost model is linear and ignores market impact. There is only
+one validation period, and the agent decides weekly and cannot sell short. Finally, the system is
+a research prototype and not investment advice.
+
+\section{Conclusion}
+We built SectorPilot, a sector-allocation advisor that is trained with deep reinforcement learning
+and runs as a small service on a CPU. A controlled study with two gradient estimators, three
+encoders, three ablations and five seeds shows that the direct policy gradient learns quickly and
+dominates on the validation decade. On 16 unseen years, however, it does not beat the equal-weight
+portfolio after costs, and PPO merely matches it. Future work should retrain the agent on a rolling
+window, select models on several validation periods, and penalise concentrated positions.
+
+\section*{Tools and Acknowledgements}
+An AI coding assistant (Claude Code, Anthropic) was used to draft parts of the code base and to
+edit the text of this paper. The authors are responsible for the design of the study, for the
+experiments, which were run on the AI Academy GPU cluster, and for every number reported here. We
+thank the MLOps team of the AI Academy for the compute environment.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
