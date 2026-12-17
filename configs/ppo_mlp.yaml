@@ -1,0 +1,6 @@
+# PPO, MLP encoder, no cross-asset attention (simplest deep agent)
+name: ppo_mlp
+algo: ppo
+model: {encoder: mlp, cross_asset: false}
+ppo: {n_envs: 512}
+train: {iters: 1500, eval_every: 25, patience: 20}

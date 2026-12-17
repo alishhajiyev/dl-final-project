@@ -1,0 +1,7 @@
+# Direct policy gradient, patch-Transformer encoder + cross-asset attention
+name: dpg_tf
+algo: dpg
+model: {encoder: transformer, dropout: 0.1}
+train: {iters: 400, eval_every: 5, patience: 30}
+
+dpg: {n_envs: 64}   # 128 ran out of the 20 GB GPU memory

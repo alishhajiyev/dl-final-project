@@ -1,0 +1,9 @@
+# Sanity check of the training pipeline: the agent overfits five years of data without costs or a risk
+# penalty. A working pipeline lifts the train reward far above the equal-weight level, while the
+# validation score is expected to stay poor.
+name: smoke_overfit
+algo: dpg
+model: {encoder: mlp, cross_asset: false, d_model: 64}
+env: {cost_bps: 0.0, risk_lambda: 0.0, horizon: 26}
+dpg: {n_envs: 64, lr: 1.0e-3, weight_decay: 0.0}
+train: {iters: 150, eval_every: 25, patience: 100, window: ['1995-01-01', '1999-12-31']}

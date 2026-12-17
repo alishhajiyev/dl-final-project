@@ -1,0 +1,7 @@
+# Short PPO run that exercises rollout, GAE, update, validation, checkpoint and resume.
+name: smoke_ppo
+algo: ppo
+model: {encoder: transformer, d_model: 32, n_layers: 1}
+ppo: {n_envs: 32, minibatch: 512}
+env: {horizon: 26}
+train: {iters: 6, eval_every: 2, patience: 100}

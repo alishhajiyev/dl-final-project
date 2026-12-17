@@ -1,0 +1,7 @@
+# Direct policy gradient, MLP encoder, no cross-asset attention
+name: dpg_mlp
+algo: dpg
+model: {encoder: mlp, cross_asset: false, dropout: 0.1}
+train: {iters: 400, eval_every: 5, patience: 30}
+
+dpg: {n_envs: 64}   # 128 ran out of the 20 GB GPU memory

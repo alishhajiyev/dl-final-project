@@ -1,0 +1,6 @@
+# PPO, patch-Transformer encoder + cross-asset attention
+name: ppo_tf
+algo: ppo
+model: {encoder: transformer}
+ppo: {n_envs: 512}
+train: {iters: 1500, eval_every: 25, patience: 20}
